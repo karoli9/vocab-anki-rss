@@ -1,0 +1,13 @@
+# --- Core pipeline ---
+trafilatura>=2.0         # HTML -> clean article text
+spacy>=3.7               # tokenization, lemmatization, NER
+                         # (also needs the model:  python -m spacy download en_core_web_sm)
+wordfreq>=3.0            # word-frequency data (drop function words, rank candidates)
+eng-to-ipa>=0.0.2        # CMU-based IPA fallback pronunciation
+beautifulsoup4>=4.12     # fallback HTML parsing
+lxml>=5.0                # fast HTML/XML parser (used by trafilatura & bs4)
+PyYAML>=6.0              # config.yaml loading
+
+# --- Card generation ---
+edge-tts>=6.1            # free Microsoft neural TTS -> mp3 per word
+genanki>=0.13            # .apkg export with embedded audio

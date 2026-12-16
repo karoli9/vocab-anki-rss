@@ -1,0 +1,57 @@
+# vocab_pipeline.py configuration
+
+
+# --- Word filtering --------------------------------------------------------
+min_word_length: 4          # at least 4 letters (requirement #3)
+pos_filter: [NOUN, VERB, ADJ, ADV]
+max_zipf: 6.0               # drop function words (the=7.7, house=5.7 stays)
+min_zipf: 0.0               # 0 = off; raise to ~2.0 to skip very rare words
+proper_noun_zipf: 4.0       # words above this are kept even if always capitalized
+extra_stopwords: [lense]         # your own additions, e.g. [said, says]
+max_words_per_article: 25   # cap per article (applied at ranking time)
+max_words_per_run: 60
+
+# --- Card content ----------------------------------------------------------
+max_meanings: 5             # requirement #8: 5 most widespread HU meanings
+max_examples: 3             # requirement #9: 3 example sentences
+fill_examples_from_dictzone: true
+
+# --- Audio (requirement #10) ------------------------------------------------
+audio:
+  mode: files               # files = generate mp3 + [sound:tag] in Audio column
+                            # off   = no audio
+  provider: edgetts         # edgetts (Microsoft Neural, free) | dictcom
+                            # (dictionary.com recording; edgetts = fallback)
+  voice: en-US-JennyNeural  # any Azure neural voice, e.g. en-GB-SoniaNeural
+
+# --- Output -----------------------------------------------------------------
+output_dir: out
+db_path: vocab.db
+deck: "English::Articles"   # Anki deck name (TSV #deck + apkg deck)
+tags: "vocab"               # global tag applied to every imported card
+make_apkg: true             # also build a ready-to-import .apkg with embedded audio
+
+# --- Politeness / caching ----------------------------------------------------
+cache_ttl_days: 30
+user_agent: "VocabCardPipeline/1.0 (personal flashcard study tool)"
+wiktionary_contact: ""      # put your email here; Wikimedia asks for it in the UA
+rate_limits:                # minimum seconds between requests per domain
+  dictzone.com: 1.5
+  en.wiktionary.org: 3.0
+  www.dictionary.com: 2.0
+  audio.dictionary.com: 0.5
+  api.dictionaryapi.dev: 0.5
+  feeds.bbci.co.uk: 1.0
+
+# --- RSS observer (rss_observer.py) ------------------------------------------
+# The observer polls these feeds, queues NEW items in vocab.db (feed_items
+# table) and runs them through the same pipeline as link mode.
+rss:
+  feeds_file: feeds.txt          # one feed URL per line (# comments allowed)
+  poll_interval_minutes: 60      # watch mode: minutes between polls
+  max_articles_per_poll: 10      # safety cap per poll; on a feed's FIRST poll
+                                 # only the newest N items are kept, the rest
+                                 # of the backlog is marked skipped
+  max_feed_age_days: 0           # 0 = off; otherwise ignore items older than N days
+  fetch_timeout: 25              # seconds per feed request
+  max_retries_per_article: 3     # give up on an article after N failed fetches
