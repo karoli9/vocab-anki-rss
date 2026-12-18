@@ -10,7 +10,9 @@ cards, but instead of pasting article links you hand it a list of feeds and it
 watches them around the clock.
 
 How it works
-  1. Reads feed URLs from feeds.txt (one per line, # comments allowed)
+  1. Reads feed URLs from feeds.txt — always looked up in the folder
+     containing this script, so nothing needs re-linking when the project
+     folder moves (one URL per line, # comments allowed)
   2. Polls every feed (RSS 2.0 / RSS 1.0 / Atom — stdlib parser, no deps)
   3. New items enter a work queue (feed_items table in the same vocab.db):
        - items already seen are never queued twice (GUID dedupe),
@@ -362,7 +364,8 @@ def main(argv=None):
     ap.add_argument("--config", default=None,
                     help="config.yaml path (default: next to this script)")
     ap.add_argument("--feeds", default=None,
-                    help="feed list file (default: rss.feeds_file from config)")
+                    help="alternate feed list file (default: feeds.txt "
+                         "next to this script)")
     ap.add_argument("--once", action="store_true",
                     help="poll a single time and exit (good for cron/scheduler)")
     ap.add_argument("--interval", type=int, default=None,
@@ -385,9 +388,11 @@ def main(argv=None):
         cfg.setdefault("audio", {})["mode"] = "off"
     rss_cfg = cfg.get("rss") or {}
 
-    feeds_file = Path(args.feeds or rss_cfg.get("feeds_file", "feeds.txt"))
-    if not feeds_file.is_absolute():
-        feeds_file = base / feeds_file
+    # feeds.txt always lives next to this script (same folder as
+    # vocab_pipeline.py / config.yaml): found automatically, no path to
+    # configure or re-link. --feeds is only for occasional overrides.
+    feeds_file = (Path(args.feeds) if args.feeds else
+                  Path(__file__).resolve().parent / "feeds.txt")
     feeds = read_links_file(feeds_file) if feeds_file.is_file() else []
     if not feeds:
         print(f"No feeds found in {feeds_file}.")

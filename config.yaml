@@ -47,7 +47,8 @@ rate_limits:                # minimum seconds between requests per domain
 # The observer polls these feeds, queues NEW items in vocab.db (feed_items
 # table) and runs them through the same pipeline as link mode.
 rss:
-  feeds_file: feeds.txt          # one feed URL per line (# comments allowed)
+  # NOTE: feeds.txt is always read from the folder containing the scripts
+  # (next to rss_observer.py) — one feed URL per line, no path to configure.
   poll_interval_minutes: 60      # watch mode: minutes between polls
   max_articles_per_poll: 10      # safety cap per poll; on a feed's FIRST poll
                                  # only the newest N items are kept, the rest

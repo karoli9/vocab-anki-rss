@@ -156,8 +156,9 @@ python rss_observer.py                   # watch mode: poll every N minutes (con
 python rss_observer.py --once --dry-run  # preview what's new; card nothing
 ```
 
-- **Feeds** live in `feeds.txt` (one URL per line, `#` comments allowed);
-  RSS 2.0, RSS 1.0/RDF and Atom are all supported.
+- **Feeds** live in `feeds.txt` in the same folder as the scripts — found
+  automatically, no path to configure (one URL per line, `#` comments
+  allowed); RSS 2.0, RSS 1.0/RDF and Atom are all supported.
 - **New items only.** Every feed item is queued in the `feed_items` table of
   `vocab.db` by its feed GUID; articles already processed (or deliberately
   skipped) never come back, even when they show up in another feed.

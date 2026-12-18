@@ -3,15 +3,19 @@
 #
 # Pick English news/reference feeds that publish FULL articles (no paywall)
 # so the extractor can pull clean text. More suggestions that work well:
-#   Al Jazeera   https://www.aljazeera.com/xml/rss/all.xml
 #   NASA News    https://www.nasa.gov/rss/dyn/breaking_news.rss
-#   The Verge    https://www.theverge.com/rss/index.xml
-#   Wired        https://www.wired.com/feed/rss
 #   MIT Tech Review  https://www.technologyreview.com/feed/
 #
 # The observer polls these feeds, queues every NEW item, and cards it through
 # the same pipeline as link mode (python rss_observer.py --once to test).
 
-https://feeds.bbci.co.uk/news/rss.xml
-https://rss.dw.com/xml/rss-en-world
-https://feeds.npr.org/1001/rss.xml
+https://www.dpreview.com/feed/
+https://www.cameralabs.com/feed/
+https://www.the-digital-picture.com/News-RSS.aspx
+https://fstoppers.com/feed
+https://www.imaging-resource.com/feed/
+https://www.lensrentals.com/blog/feed.xml
+https://petapixel.com/feed/
+https://feeds2.feedburner.com/photographyblog
+https://photographylife.com/feed
+https://www.strollswithmydog.com/feed/
