@@ -39,6 +39,11 @@ Usage
   python make_reverse_apkg.py                    # -> out/vocab_hu_en.apkg
   python make_reverse_apkg.py --drop-loanwords   # also drop zoom→zoom cards
   python make_reverse_apkg.py --out my.apkg --deck "My::Deck"
+
+Auto-chaining
+  vocab_pipeline.run_batch() calls auto_reverse() at the end of every run that
+  produces cards, so the reverse .apkg regenerates itself after every link-mode
+  or RSS run. Toggle with `reverse_apkg: true/false` in config.yaml.
 """
 from __future__ import annotations
 
@@ -83,28 +88,20 @@ def clean_meanings(meanings_html: str | None) -> list[str]:
     return out
 
 
-def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(
-        description="Build the HU->EN reverse .apkg from vocab.db (offline).")
-    ap.add_argument("--config", default=None,
-                    help="config.yaml path (default: next to this script)")
-    ap.add_argument("--db", default=None, help="vocab.db path (default: from config)")
-    ap.add_argument("--out", default=None, help="output .apkg (default: out/vocab_hu_en.apkg)")
-    ap.add_argument("--deck", default=None, help="deck name (default: '<deck> (HU→EN)')")
-    ap.add_argument("--tags", default=None, help="tags (default: config tags + hu-en)")
-    ap.add_argument("--drop-loanwords", action="store_true",
-                    help="also drop cards whose Hungarian front equals the English word")
-    args = ap.parse_args(argv)
+def build_reverse(cfg, base, *, db_path=None, out_path=None, deck_name=None,
+                  tags=None, drop_loanwords=False, quiet=False):
+    """Build the HU→EN reverse .apkg from vocab.db. Fully offline.
 
-    cfg_path = Path(args.config) if args.config else \
-        Path(__file__).resolve().parent / "config.yaml"
-    cfg = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
-    base = cfg_path.parent
-    db_path = Path(args.db) if args.db else base / cfg.get("db_path", "vocab.db")
+    cfg/base: config dict + project folder (where config.yaml lives).
+    Returns the summary dict (None if there is nothing to build); prints the
+    detailed report unless quiet=True.
+    """
+    base = Path(base)
+    db_path = Path(db_path) if db_path else base / cfg.get("db_path", "vocab.db")
     audio_dir = base / cfg.get("output_dir", "out") / "audio"
 
-    deck_name = args.deck or f"{cfg.get('deck') or 'English::Articles'} (HU→EN)"
-    note_tags = (args.tags if args.tags is not None else cfg.get("tags") or "").split()
+    deck_name = deck_name or f"{cfg.get('deck') or 'English::Articles'} (HU→EN)"
+    note_tags = (tags if tags is not None else cfg.get("tags") or "").split()
     if REV_TAG not in note_tags:
         note_tags.append(REV_TAG)
     stopwords = {str(w).lower() for w in (cfg.get("extra_stopwords") or [])}
@@ -141,7 +138,7 @@ def main(argv=None) -> int:
             is_loan = m.casefold() == lemma.casefold()
             if is_loan:
                 loan_kept += 1
-                if args.drop_loanwords:
+                if drop_loanwords:
                     continue
             seen_pairs.add(pair)
             cards.append({
@@ -153,8 +150,9 @@ def main(argv=None) -> int:
             })
 
     if not cards:
-        print("No cards to build — nothing carded in the database?")
-        return 1
+        if not quiet:
+            print("No cards to build — nothing carded in the database?")
+        return None
 
     import genanki
     fields = ["Hungarian", "English", "IPA", "Audio"]
@@ -190,37 +188,86 @@ def main(argv=None) -> int:
 
     pkg = genanki.Package(deck)
     pkg.media_files = media
-    out_path = Path(args.out) if args.out else \
+    out_path = Path(out_path) if out_path else \
         base / cfg.get("output_dir", "out") / "vocab_hu_en.apkg"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     pkg.write_to_file(str(out_path))
 
     # ---- summary ----------------------------------------------------------
-    n_audio = sum(1 for c in cards if c["audio_file"])
-    print("vocab-anki-rss - HU→EN reverse deck (offline)")
-    print(f"  carded words in db: {len(rows)}")
-    if skipped_stop:
-        print(f"  skipped (stopword):     {', '.join(skipped_stop)}")
-    if skipped_en:
-        print(f"  skipped (EN fallback):  {', '.join(skipped_en)}")
-    if no_hu:
-        print(f"  skipped (no HU meaning):{', '.join(no_hu)}")
-    print(f"  cards built:        {len(cards)} "
-          f"(avg {len(cards)/max(1,len(rows)-len(skipped_stop)-len(skipped_en)):.1f}/word)")
-    print(f"  loanword cards:     {loan_kept} kept"
-          + ("  [kept]" if not args.drop_loanwords else "  [dropped]"))
-    print(f"  audio:              {n_audio}/{len(cards)} cards have sound "
-          f"({len(media)} unique mp3s embedded)")
-    print(f"  deck:               {deck_name}")
-    print(f"  note type:          {REV_MODEL_NAME} (model_id {model_id}, "
-          f"deck_id {REV_DECK_ID})")
-    print(f"  output:             {out_path} "
-          f"({out_path.stat().st_size/1e6:.1f} MB)")
-    print("\n  sample cards:")
-    for c in cards[:8]:
-        print(f"    {c['hu']:<28} -> {c['en']}"
-              + ("  [sound]" if c["audio_file"] else ""))
-    return 0
+    summary = {
+        "words": len(rows), "cards": len(cards), "loan_kept": loan_kept,
+        "n_audio": sum(1 for c in cards if c["audio_file"]),
+        "unique_media": len(media),
+        "skipped_stop": skipped_stop, "skipped_en": skipped_en, "no_hu": no_hu,
+        "deck_name": deck_name, "model_name": REV_MODEL_NAME,
+        "model_id": model_id, "out_path": out_path,
+        "size_mb": out_path.stat().st_size / 1e6,
+    }
+    if not quiet:
+        print("vocab-anki-rss - HU→EN reverse deck (offline)")
+        print(f"  carded words in db: {len(rows)}")
+        if skipped_stop:
+            print(f"  skipped (stopword):     {', '.join(skipped_stop)}")
+        if skipped_en:
+            print(f"  skipped (EN fallback):  {', '.join(skipped_en)}")
+        if no_hu:
+            print(f"  skipped (no HU meaning):{', '.join(no_hu)}")
+        print(f"  cards built:        {len(cards)} "
+              f"(avg {len(cards)/max(1, summary['words']-len(skipped_stop)-len(skipped_en)):.1f}/word)")
+        print(f"  loanword cards:     {loan_kept} kept"
+              + ("  [kept]" if not drop_loanwords else "  [dropped]"))
+        print(f"  audio:              {summary['n_audio']}/{len(cards)} cards have sound "
+              f"({len(media)} unique mp3s embedded)")
+        print(f"  deck:               {deck_name}")
+        print(f"  note type:          {REV_MODEL_NAME} (model_id {model_id}, "
+              f"deck_id {REV_DECK_ID})")
+        print(f"  output:             {out_path} ({summary['size_mb']:.1f} MB)")
+        print("\n  sample cards:")
+        for c in cards[:8]:
+            print(f"    {c['hu']:<28} -> {c['en']}"
+                  + ("  [sound]" if c["audio_file"] else ""))
+    return summary
+
+
+def auto_reverse(cfg, base, n_cards):
+    """Chained at the end of every pipeline run (vocab_pipeline.run_batch):
+    rebuild the reverse deck iff the run produced cards and config allows it.
+    Never raises - a reverse-build failure must not affect the main run."""
+    if not cfg.get("reverse_apkg", True) or n_cards <= 0:
+        return
+    try:
+        s = build_reverse(cfg, base, quiet=True)
+    except Exception as ex:
+        print(f"! reverse apkg failed (main run unaffected): "
+              f"{ex.__class__.__name__}: {ex}")
+        return
+    if s:
+        print(f"Reverse HU→EN: {s['out_path'].name}  ({s['cards']} cards, "
+              f"{s['size_mb']:.1f} MB, {s['unique_media']} unique mp3s embedded)")
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(
+        description="Build the HU->EN reverse .apkg from vocab.db (offline).")
+    ap.add_argument("--config", default=None,
+                    help="config.yaml path (default: next to this script)")
+    ap.add_argument("--db", default=None,
+                    help="vocab.db path (default: from config)")
+    ap.add_argument("--out", default=None,
+                    help="output .apkg (default: out/vocab_hu_en.apkg)")
+    ap.add_argument("--deck", default=None, help="deck name (default: '<deck> (HU→EN)')")
+    ap.add_argument("--tags", default=None, help="tags (default: config tags + hu-en)")
+    ap.add_argument("--drop-loanwords", action="store_true",
+                    help="also drop cards whose Hungarian front equals the English word")
+    args = ap.parse_args(argv)
+
+    cfg_path = Path(args.config) if args.config else \
+        Path(__file__).resolve().parent / "config.yaml"
+    cfg = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
+    s = build_reverse(cfg, cfg_path.parent, db_path=args.db, out_path=args.out,
+                      deck_name=args.deck, tags=args.tags,
+                      drop_loanwords=args.drop_loanwords)
+    return 0 if s else 1
 
 
 if __name__ == "__main__":

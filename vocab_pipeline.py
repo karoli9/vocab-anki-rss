@@ -949,6 +949,15 @@ def run_batch(links, cfg, base, db, fetcher, nlp, *, dry_run=False,
         print("  {{tts en_US:Word}}")
         print("into your card template - Anki only evaluates TTS tags inside templates,")
         print("not inside field content.")
+
+    # 10) regenerate the HU→EN reverse deck (offline, same vocab.db) so both
+    # directions stay in sync; link mode AND rss_observer.py both end here.
+    # Toggle: reverse_apkg in config.yaml. A failure never breaks the run.
+    try:
+        import make_reverse_apkg
+        make_reverse_apkg.auto_reverse(cfg, base, len(cards))
+    except ImportError:
+        pass  # standalone copy without make_reverse_apkg.py: nothing to chain
     return cards
 
 

@@ -102,6 +102,7 @@ Edit `config.yaml`. The important knobs:
 | `audio.voice` | `en-US-JennyNeural` | any Azure neural voice, e.g. `en-GB-SoniaNeural` |
 | `deck` / `tags` | `English::Articles` / `vocab` | Anki deck + tag |
 | `make_apkg` | `true` | also build a ready-to-import `.apkg` |
+| `reverse_apkg` | `true` | rebuild the HU→EN reverse deck after card-producing runs |
 | `cache_ttl_days` | `30` | cached dictionary responses older than this are refetched |
 | `wiktionary_contact` | `""` | **put your email here** — Wikimedia asks for it in the User-Agent |
 | `rate_limits` | see file | minimum seconds between requests per domain |
@@ -137,13 +138,16 @@ python vocab_pipeline.py --config other.yaml                            # altern
 
 Every run ends with fresh `out/*.tsv` + `out/*.apkg` files. Words that were already carded
 in earlier runs are skipped automatically (SQLite), so re-submitting an article you've
-processed before is safe — you only get *new* words from it.
+processed before is safe — you only get *new* words from it. Every run that produces cards
+also rebuilds `out/vocab_hu_en.apkg`, the HU→EN reverse deck (§5), so both directions stay
+in sync automatically (`reverse_apkg: false` in `config.yaml` turns this off).
 
 Output lands in `out/`:
 
 - `anki_import_<timestamp>.tsv` — Anki TSV with `#separator:tab`, `#html:true`, deck & tag directives
 - `vocab_<timestamp>.apkg` — deck + note type + embedded mp3s (easiest import)
 - `audio/vocab_<word>.mp3` — the pronunciation files
+- `vocab_hu_en.apkg` — HU→EN reverse deck, rebuilt automatically after card-producing runs
 
 ## 4. RSS feed mode
 
@@ -200,6 +204,16 @@ merged, not added.
 The card front contains `{{tts en_US:Word}}`, which speaks the word with your OS voice
 (Anki 2.1.55+ desktop). If TTS isn't available it simply renders nothing — the embedded
 mp3 in the Audio column is the reliable fallback on every platform.
+
+### The reverse deck: `out/vocab_hu_en.apkg`
+
+Built automatically at the end of every run that produces cards (or by hand with
+`python make_reverse_apkg.py`). Importing it creates the separate deck
+`English::Articles (HU→EN)` and note type `Vocab HU-EN` — one card per Hungarian
+meaning: front is the cleaned Hungarian headword, back is the English word + IPA +
+the same mp3. No example sentences. Re-importing is safe: notes are GUID-keyed per
+(word, meaning), and the same Hungarian meaning under different English words stays
+separate.
 
 ## Data sources
 
@@ -261,6 +275,7 @@ vocab-anki-rss/
 ├── rss_observer.py      # RSS/Atom feed watcher → same pipeline
 ├── feeds.txt            # the feeds to watch (edit me)
 ├── dictzone_strict.py   # strict DictZone parser + standalone refetch tool
+├── make_reverse_apkg.py # HU→EN reverse deck builder (auto-chained after runs)
 ├── config.yaml          # filters, audio, output, rate limits, rss settings
 ├── requirements.txt
 ├── README.md

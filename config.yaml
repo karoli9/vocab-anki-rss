@@ -29,6 +29,9 @@ db_path: vocab.db
 deck: "English::Articles"   # Anki deck name (TSV #deck + apkg deck)
 tags: "vocab"               # global tag applied to every imported card
 make_apkg: true             # also build a ready-to-import .apkg with embedded audio
+reverse_apkg: true          # rebuild out/vocab_hu_en.apkg (HU→EN reverse deck via
+                            # make_reverse_apkg.py) after every run that produces
+                            # cards; false = build manually only
 
 # --- Politeness / caching ----------------------------------------------------
 cache_ttl_days: 30
