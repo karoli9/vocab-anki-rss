@@ -480,8 +480,7 @@ def select_words(all_stats: dict, db: DB, cfg: dict):
     max_zipf = float(cfg.get("max_zipf", 6.0))
     min_zipf = float(cfg.get("min_zipf", 0.0))
     pn_zipf = float(cfg.get("proper_noun_zipf", 4.0))
-    per_article = int(cfg.get("max_words_per_article", 25))
-    per_run = int(cfg.get("max_words_per_run", 60))
+    per_run = int(cfg.get("max_words_per_run", 0))   # 0 = unlimited
 
     candidates = []
     for lemma, s in all_stats.items():
@@ -501,13 +500,13 @@ def select_words(all_stats: dict, db: DB, cfg: dict):
     candidates.sort(key=lambda t: (-t[1]["count"], -min(t[1]["count"], 5), -abs(4.0 - min(t[2], 6.0))))
     selected = []
     for lemma, s, z in candidates:
-        if len(selected) >= per_run:
+        if per_run and len(selected) >= per_run:
             break
         st = db.word_status(lemma)
         if st in ("carded", "skipped"):
             continue
         selected.append((lemma, s, z))
-    return selected[:per_run]
+    return selected[:per_run] if per_run else selected
 
 
 # --------------------------------------------------------------------------

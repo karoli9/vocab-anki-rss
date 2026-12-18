@@ -8,8 +8,7 @@ max_zipf: 6.0               # drop function words (the=7.7, house=5.7 stays)
 min_zipf: 0.0               # 0 = off; raise to ~2.0 to skip very rare words
 proper_noun_zipf: 4.0       # words above this are kept even if always capitalized
 extra_stopwords: [lense]         # your own additions, e.g. [said, says]
-max_words_per_article: 25   # cap per article (applied at ranking time)
-max_words_per_run: 60
+max_words_per_run: 0        # per-run card cap; 0 = UNLIMITED (e.g. set 60 to re-cap)
 
 # --- Card content ----------------------------------------------------------
 max_meanings: 5             # requirement #8: 5 most widespread HU meanings

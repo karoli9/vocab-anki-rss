@@ -94,7 +94,7 @@ Edit `config.yaml`. The important knobs:
 | `min_zipf` | `0.0` | `0` = off; raise to ~`2.0` to skip very rare words |
 | `proper_noun_zipf` | `4.0` | words above this frequency are kept even if always capitalized |
 | `extra_stopwords` | `[]` | your own word blacklist, e.g. `[said, says]` |
-| `max_words_per_article` / `max_words_per_run` | `25` / `60` | card caps |
+| `max_words_per_run` | `0` | per-run card cap; `0` = unlimited |
 | `max_meanings` / `max_examples` | `5` / `3` | card content sizes |
 | `fill_examples_from_dictzone` | `true` | also fill example sentences from DictZone's own examples |
 | `audio.mode` | `files` | `files` = mp3 + `[sound:]` tag, `off` = silent cards |
