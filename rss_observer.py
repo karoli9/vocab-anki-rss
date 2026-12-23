@@ -299,6 +299,7 @@ def poll_once(db, fetcher, queue, feeds, cfg, base, cap, max_attempts,
             entries = parse_feed(data)
         except Exception as ex:
             print(f"  ! feed failed: {feed_url} ({ex})")
+            db.log_error(feed_url, "feed", ex)
             continue
         parsed[feed_name] = entries
         if dry_run:

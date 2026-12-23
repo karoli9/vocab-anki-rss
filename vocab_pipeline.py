@@ -150,6 +150,11 @@ CREATE TABLE IF NOT EXISTS seen(
 CREATE TABLE IF NOT EXISTS cache(
   source TEXT, key TEXT, value TEXT, fetched_at TEXT,
   PRIMARY KEY(source, key));
+CREATE TABLE IF NOT EXISTS errors(
+  url TEXT, stage TEXT, error TEXT,
+  count INTEGER DEFAULT 1,
+  first_at TEXT, last_at TEXT,
+  PRIMARY KEY(url, stage));
 """
 
 
@@ -200,6 +205,18 @@ class DB:
             INSERT INTO seen(lemma, article_guid, count) VALUES (?,?,?)
             ON CONFLICT(lemma, article_guid) DO UPDATE SET count=count+excluded.count
         """, (lemma, article_guid, count))
+        self.con.commit()
+
+    # errors (failed feed/article fetches, failed apkg writes - audit trail)
+    def log_error(self, url: str, stage: str, error: BaseException):
+        """Record a failure; repeats of (url, stage) bump count, keep latest error."""
+        now = datetime.now(timezone.utc).isoformat()
+        self.con.execute("""
+            INSERT INTO errors(url, stage, error, count, first_at, last_at)
+            VALUES (?,?,?,1,?,?)
+            ON CONFLICT(url, stage) DO UPDATE SET
+              error=excluded.error, count=count+1, last_at=excluded.last_at
+        """, (url, stage, str(error)[:500], now, now))
         self.con.commit()
 
     # cache
@@ -859,6 +876,7 @@ def run_batch(links, cfg, base, db, fetcher, nlp, *, dry_run=False,
             title, text = extract_article(fetcher, url)
         except Exception as ex:
             print(f"  ! fetch/extract failed for {url}: {ex}")
+            db.log_error(url, "fetch", ex)
             continue
         if not text or len(text) < 300:
             print(f"  ! too little text, skipping: {url}")
@@ -939,6 +957,7 @@ def run_batch(links, cfg, base, db, fetcher, nlp, *, dry_run=False,
             print(f"APKG: {apkg_path}  (deck + note type + audio embedded)")
         except Exception as ex:
             print(f"apkg failed: {ex}")
+            db.log_error("", "apkg", ex)
     audio_mode = str(cfg.get("audio", {}).get("mode", "files"))
     if audio_mode == "files":
         print(f"Audio: {audio_dir}")
