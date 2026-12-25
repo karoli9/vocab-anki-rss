@@ -32,6 +32,9 @@ make_apkg: true             # also build a ready-to-import .apkg with embedded a
 reverse_apkg: true          # rebuild out/vocab_hu_en.apkg (HU→EN reverse deck via
                             # make_reverse_apkg.py) after every run that produces
                             # cards; false = build manually only
+all_apkg: true              # also rebuild out/vocab_en_hu.apkg - the cumulative
+                            # EN→HU deck with EVERY carded word (one evergreen file
+                            # to import); false = per-run timestamped apkg only
 
 # --- Politeness / caching ----------------------------------------------------
 cache_ttl_days: 30

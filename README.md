@@ -103,6 +103,7 @@ Edit `config.yaml`. The important knobs:
 | `deck` / `tags` | `English::Articles` / `vocab` | Anki deck + tag |
 | `make_apkg` | `true` | also build a ready-to-import `.apkg` |
 | `reverse_apkg` | `true` | rebuild the HU→EN reverse deck after card-producing runs |
+| `all_apkg` | `true` | rebuild the cumulative `vocab_en_hu.apkg` (every carded word) |
 | `cache_ttl_days` | `30` | cached dictionary responses older than this are refetched |
 | `wiktionary_contact` | `""` | **put your email here** — Wikimedia asks for it in the User-Agent |
 | `rate_limits` | see file | minimum seconds between requests per domain |
@@ -139,14 +140,16 @@ python vocab_pipeline.py --config other.yaml                            # altern
 Every run ends with fresh `out/*.tsv` + `out/*.apkg` files. Words that were already carded
 in earlier runs are skipped automatically (SQLite), so re-submitting an article you've
 processed before is safe — you only get *new* words from it. Every run that produces cards
-also rebuilds `out/vocab_hu_en.apkg`, the HU→EN reverse deck (§5), so both directions stay
-in sync automatically (`reverse_apkg: false` in `config.yaml` turns this off).
+also rebuilds two evergreen files: `out/vocab_en_hu.apkg` — the cumulative EN→HU deck with
+*every* carded word (§5) — and `out/vocab_hu_en.apkg`, the HU→EN reverse deck (§5), so
+nothing ever falls out of sync (`all_apkg` / `reverse_apkg` in `config.yaml` toggle them).
 
 Output lands in `out/`:
 
 - `anki_import_<timestamp>.tsv` — Anki TSV with `#separator:tab`, `#html:true`, deck & tag directives
 - `vocab_<timestamp>.apkg` — deck + note type + embedded mp3s (easiest import)
 - `audio/vocab_<word>.mp3` — the pronunciation files
+- `vocab_en_hu.apkg` — cumulative EN→HU deck (every carded word), rebuilt automatically
 - `vocab_hu_en.apkg` — HU→EN reverse deck, rebuilt automatically after card-producing runs
 
 ## 4. RSS feed mode
@@ -204,6 +207,13 @@ merged, not added.
 The card front contains `{{tts en_US:Word}}`, which speaks the word with your OS voice
 (Anki 2.1.55+ desktop). If TTS isn't available it simply renders nothing — the embedded
 mp3 in the Audio column is the reliable fallback on every platform.
+
+### The cumulative deck: `out/vocab_en_hu.apkg`
+
+Rebuilt automatically after every run that produces cards (toggle: `all_apkg`). Contains
+**every** carded word in one file — same note type, deck and GUIDs as the per-run `.apkg`s,
+so importing it is idempotent and it supersedes the timestamped files: import this one and
+you are always current.
 
 ### The reverse deck: `out/vocab_hu_en.apkg`
 

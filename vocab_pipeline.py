@@ -729,6 +729,40 @@ def write_apkg(cards, cfg, path, audio_dir):
     pkg.write_to_file(str(path))
 
 
+def build_all_apkg(db: "DB", cfg: dict, out_dir: Path, audio_dir: Path):
+    """Rebuild the CUMULATIVE EN→HU apkg: every carded word in one evergreen
+    file (out/vocab_en_hu.apkg), so a single import is always current.
+
+    Same note type, deck and GUIDs ("vocab-"+md5(lemma)) as the per-run
+    timestamped apkgs -> importing this never duplicates anything, and it is
+    exactly the union of all per-run files. Returns (n_cards, path).
+    """
+    rows = db.con.execute(
+        "SELECT lemma, pos, ipa, meanings_json, examples_json, audio_file, source_url "
+        "FROM words WHERE status='carded' ORDER BY lemma").fetchall()
+    cards = []
+    for lemma, pos, ipa, meanings, examples, af, src_url in rows:
+        # display title for the Source link: the article this lemma was seen
+        # in most; fall back to domain, then the lemma itself
+        trow = db.con.execute(
+            "SELECT a.title FROM seen s JOIN articles a ON a.guid = s.article_guid "
+            "WHERE s.lemma = ? ORDER BY s.count DESC LIMIT 1", (lemma,)).fetchone()
+        domain = urlparse(src_url or "").netloc
+        title = (trow[0] if trow else "") or domain or lemma
+        cards.append({
+            "lemma": lemma, "word": lemma, "pos": pos or "", "ipa": ipa or "",
+            "audio": f"[sound:{af}]" if af else "", "audio_file": af or "",
+            "meanings": meanings or "", "examples": examples or "",
+            "source": (f'<a href="{html.escape(src_url, quote=True)}">'
+                       f'{html.escape(str(title)[:80])}</a>') if src_url else "",
+            "tag_list": [f"src:{domain}"] if domain else [],
+        })
+    path = out_dir / "vocab_en_hu.apkg"
+    if cards:
+        write_apkg(cards, cfg, path, audio_dir)
+    return len(cards), path
+
+
 # --------------------------------------------------------------------------
 # Main
 # --------------------------------------------------------------------------
@@ -969,7 +1003,17 @@ def run_batch(links, cfg, base, db, fetcher, nlp, *, dry_run=False,
         print("into your card template - Anki only evaluates TTS tags inside templates,")
         print("not inside field content.")
 
-    # 10) regenerate the HU→EN reverse deck (offline, same vocab.db) so both
+    # 10) rebuild the cumulative EN→HU apkg (every carded word, one evergreen
+    # file). Toggle: all_apkg in config.yaml. A failure never breaks the run.
+    if cfg.get("all_apkg", True):
+        try:
+            n_all, all_path = build_all_apkg(db, cfg, out_dir, audio_dir)
+            print(f"ALL:  {all_path}  ({n_all} cards - cumulative EN→HU deck)")
+        except Exception as ex:
+            print(f"all-apkg failed: {ex}")
+            db.log_error("", "all_apkg", ex)
+
+    # 11) regenerate the HU→EN reverse deck (offline, same vocab.db) so both
     # directions stay in sync; link mode AND rss_observer.py both end here.
     # Toggle: reverse_apkg in config.yaml. A failure never breaks the run.
     try:
