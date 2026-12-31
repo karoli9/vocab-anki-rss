@@ -95,7 +95,7 @@ Edit `config.yaml`. The important knobs:
 | `proper_noun_zipf` | `4.0` | words above this frequency are kept even if always capitalized |
 | `extra_stopwords` | `[]` | your own word blacklist, e.g. `[said, says]` |
 | `max_words_per_run` | `0` | per-run card cap; `0` = unlimited |
-| `max_meanings` / `max_examples` | `5` / `3` | card content sizes |
+| `max_meanings` / `max_examples` | `3` / `3` | top HU meanings / example sentences per card; outputs trim older stored 5-meaning rows |
 | `fill_examples_from_dictzone` | `true` | also fill example sentences from DictZone's own examples |
 | `audio.mode` | `files` | `files` = mp3 + `[sound:]` tag, `off` = silent cards |
 | `audio.provider` | `edgetts` | `edgetts` (neural voice) or `dictcom` (dictionary.com recording) |
@@ -220,7 +220,7 @@ you are always current.
 Built automatically at the end of every run that produces cards (or by hand with
 `python make_reverse_apkg.py`). Importing it creates the separate deck
 `English::Articles (HU→EN)` and note type `Vocab HU-EN` — one card per Hungarian
-meaning: front is the cleaned Hungarian headword, back is the English word + IPA +
+meaning (up to `max_meanings` per word): front is the cleaned Hungarian headword, back is the English word + IPA +
 the same mp3. No example sentences. Re-importing is safe: notes are GUID-keyed per
 (word, meaning), and the same Hungarian meaning under different English words stays
 separate.

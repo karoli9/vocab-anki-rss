@@ -11,7 +11,8 @@ extra_stopwords: [lense]         # your own additions, e.g. [said, says]
 max_words_per_run: 0        # per-run card cap; 0 = UNLIMITED (e.g. set 60 to re-cap)
 
 # --- Card content ----------------------------------------------------------
-max_meanings: 5             # requirement #8: 5 most widespread HU meanings
+max_meanings: 3             # requirement #8: top HU meanings per card (slimmed
+                            # from 5; outputs trim older stored 5-meaning rows)
 max_examples: 3             # requirement #9: 3 example sentences
 fill_examples_from_dictzone: true
 

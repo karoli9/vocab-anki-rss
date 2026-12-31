@@ -574,6 +574,23 @@ def build_meanings_html(hu: list[dict], en_defs: list[dict], source_note: str,
     return "", "none"
 
 
+def trim_meanings(meanings_html: str | None, n: int) -> str:
+    """Keep at most n numbered entries of stored meanings HTML; a trailing
+    <small> source note (if any) is preserved. Slims OUTPUTS without
+    touching stored data - raising max_meanings later shows the full set."""
+    if not meanings_html or n <= 0:
+        return meanings_html or ""
+    # peel off a trailing <small> source note (own <br> part or glued to one)
+    m = re.search(r"(?is)(<small>.*</small>)\s*$", meanings_html)
+    tail, body = (m.group(1), meanings_html[:m.start()]) if m else ("", meanings_html)
+    body = re.sub(r"(?i)<br\s*/?>\s*$", "", body)
+    parts = [p for p in re.split(r"(?i)<br\s*/?>", body) if p.strip()]
+    out = "<br>".join(parts[:n])
+    if tail:
+        out = f"{out}<br>{tail}" if out else tail
+    return out
+
+
 # --------------------------------------------------------------------------
 # Enrichment chain
 # --------------------------------------------------------------------------
@@ -735,8 +752,10 @@ def build_all_apkg(db: "DB", cfg: dict, out_dir: Path, audio_dir: Path):
 
     Same note type, deck and GUIDs ("vocab-"+md5(lemma)) as the per-run
     timestamped apkgs -> importing this never duplicates anything, and it is
-    exactly the union of all per-run files. Returns (n_cards, path).
+    exactly the union of all per-run files. Meanings are trimmed to the
+    configured max_meanings (older rows may store more). Returns (n, path).
     """
+    max_n = int(cfg.get("max_meanings", 5))
     rows = db.con.execute(
         "SELECT lemma, pos, ipa, meanings_json, examples_json, audio_file, source_url "
         "FROM words WHERE status='carded' ORDER BY lemma").fetchall()
@@ -752,7 +771,7 @@ def build_all_apkg(db: "DB", cfg: dict, out_dir: Path, audio_dir: Path):
         cards.append({
             "lemma": lemma, "word": lemma, "pos": pos or "", "ipa": ipa or "",
             "audio": f"[sound:{af}]" if af else "", "audio_file": af or "",
-            "meanings": meanings or "", "examples": examples or "",
+            "meanings": trim_meanings(meanings, max_n), "examples": examples or "",
             "source": (f'<a href="{html.escape(src_url, quote=True)}">'
                        f'{html.escape(str(title)[:80])}</a>') if src_url else "",
             "tag_list": [f"src:{domain}"] if domain else [],

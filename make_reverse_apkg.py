@@ -31,7 +31,9 @@ Dedupe / coexistence with the EN→HU deck:
   - deterministic note GUIDs ("vocabhu-…" from lemma+meaning), so
     re-importing the .apkg updates instead of duplicating
   - every meaning is its own card, and the same Hungarian meaning under
-    a different English word stays separate — nothing is collapsed
+    a different English word stays separate — nothing is collapsed;
+    only the first `max_meanings` per word are carded (the same config key
+    the EN→HU cards use, so both directions show the same meanings)
 
 No network access: reads vocab.db + out/audio only.
 
@@ -105,6 +107,7 @@ def build_reverse(cfg, base, *, db_path=None, out_path=None, deck_name=None,
     if REV_TAG not in note_tags:
         note_tags.append(REV_TAG)
     stopwords = {str(w).lower() for w in (cfg.get("extra_stopwords") or [])}
+    max_meanings = int(cfg.get("max_meanings", 5))
 
     con = sqlite3.connect(db_path)
     rows = con.execute(
@@ -131,7 +134,7 @@ def build_reverse(cfg, base, *, db_path=None, out_path=None, deck_name=None,
             no_hu.append(lemma)
             continue
         audio_ok = bool(af) and (audio_dir / af).is_file()
-        for m in meanings:
+        for m in meanings[:max_meanings]:
             pair = (lemma, m.casefold())
             if pair in seen_pairs:
                 continue
